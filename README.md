@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Sunny Trip Planner
 
-## Getting Started
+A Next.js app where you enter a destination, number of days (1-7), travel style, and optional notes, and an AI generates a day-by-day itinerary via [OpenRouter](https://openrouter.ai).
 
-First, run the development server:
+No database — everything is generated on demand from the form.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Setup
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+2. Create your local environment file by copying the example:
+   ```bash
+   cp .env.local.example .env.local
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+3. Get a free API key from [openrouter.ai/keys](https://openrouter.ai/keys) and paste it into `.env.local`:
+   ```
+   OPENROUTER_API_KEY=sk-or-v1-your-key-here
+   OPENROUTER_MODEL=openai/gpt-oss-120b:free
+   ```
 
-## Learn More
+   `.env.local` is git-ignored, so your key is never committed or pushed.
 
-To learn more about Next.js, take a look at the following resources:
+4. Run the dev server:
+   ```bash
+   npm run dev
+   ```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+5. Open [http://localhost:3000](http://localhost:3000) and generate an itinerary.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## How it works
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [app/page.tsx](app/page.tsx) — the form (destination, days, travel style, notes) and itinerary display.
+- [app/api/itinerary/route.ts](app/api/itinerary/route.ts) — server-side API route that sends a prompt to OpenRouter and returns the generated itinerary as JSON. The API key is only ever used server-side.

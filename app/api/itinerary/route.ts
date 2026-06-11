@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { DEFAULT_MODEL, FREE_MODEL_IDS } from "../../lib/models";
 
 export const runtime = "nodejs";
 
-const SYSTEM_PROMPT = `You are an experienced travel planner. When given a destination, number of days, and travel style, create a practical day-by-day itinerary. Include: morning, afternoon, and evening suggestions; one restaurant recommendation per day; and one local tip the average tourist wouldn't know. Match the pace to the travel style: Relaxed (2-3 activities), Balanced (4-5 activities), Packed (6+ activities).
+const SYSTEM_PROMPT = `You are an experienced travel planner. When given a destination, number of days, and travel style, create a practical day-by-day itinerary. Include: morning, afternoon, and evening suggestions; one restaurant recommendation per day; and one local tip the average tourist wouldn't know. Match the pace to the travel style: Relaxed (2-3 activities), Balanced (4-5 activities), Packed (6+ activities). If the traveler provides notes or requests, work them into the itinerary wherever relevant.
 
 Respond with ONLY valid JSON (no markdown, no code fences) matching this exact shape:
 {
@@ -21,7 +22,7 @@ Respond with ONLY valid JSON (no markdown, no code fences) matching this exact s
 }`;
 
 export async function POST(req: NextRequest) {
-  const { destination, days, travelStyle } = await req.json();
+  const { destination, days, travelStyle, notes, model, temperature } = await req.json();
 
   if (!destination || typeof destination !== "string") {
     return NextResponse.json({ error: "Destination is required." }, { status: 400 });
@@ -32,6 +33,18 @@ export async function POST(req: NextRequest) {
   if (!["Relaxed", "Balanced", "Packed"].includes(travelStyle)) {
     return NextResponse.json({ error: "Invalid travel style." }, { status: 400 });
   }
+  if (notes !== undefined && typeof notes !== "string") {
+    return NextResponse.json({ error: "Notes must be text." }, { status: 400 });
+  }
+  if (model !== undefined && !FREE_MODEL_IDS.includes(model)) {
+    return NextResponse.json({ error: "Invalid model selection." }, { status: 400 });
+  }
+  if (
+    temperature !== undefined &&
+    (typeof temperature !== "number" || temperature < 0 || temperature > 1)
+  ) {
+    return NextResponse.json({ error: "Temperature must be between 0 and 1." }, { status: 400 });
+  }
 
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
@@ -41,7 +54,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const userPrompt = `Destination: ${destination}\nNumber of days: ${days}\nTravel style: ${travelStyle}`;
+  let userPrompt = `Destination: ${destination}\nNumber of days: ${days}\nTravel style: ${travelStyle}`;
+  if (notes && notes.trim()) {
+    userPrompt += `\nTraveler notes/requests: ${notes.trim()}`;
+  }
 
   try {
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
@@ -51,7 +67,8 @@ export async function POST(req: NextRequest) {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: process.env.OPENROUTER_MODEL || "openai/gpt-4o-mini",
+        model: model || process.env.OPENROUTER_MODEL || DEFAULT_MODEL,
+        temperature: typeof temperature === "number" ? temperature : 0.7,
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           { role: "user", content: userPrompt },
